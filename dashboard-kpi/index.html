@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Sales Lead KPI Dashboard</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- PDF Export ใช้ระบบ Print Preview (ไม่ต้องใช้ library เพิ่มเติม) -->
+    <!-- Google Fonts (Kanit) for Thai typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1e3a8a',
+                        secondary: '#3b82f6',
+                        accent: '#f59e0b',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f3f4f6;
+        }
+
+        .card-hover {
+            transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.3s ease, filter 0.3s ease;
+        }
+
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 4px solid #3498db;
+            width: 40px;
+            height: 40px;
+            -webkit-animation: spin 1s linear infinite;
+            animation: spin 1s linear infinite;
+        }
+
+        @-webkit-keyframes spin {
+            0% {
+                -webkit-transform: rotate(0deg);
+            }
+
+            100% {
+                -webkit-transform: rotate(360deg);
+            }
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        #loadingOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(243, 244, 246, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+    </style>
+</head>
+
+<body class="text-gray-800 p-4 md:p-8">
+
+    <div id="loadingOverlay">
+        <div class="loader mb-4"></div>
+        <div class="text-lg font-semibold text-gray-700">กำลังโหลดข้อมูลจาก Google Sheets...</div>
+    </div>
+
+    <div class="max-w-7xl mx-auto space-y-6" id="mainContent" style="display: none;">
+
+        <header
+            class="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h1 class="text-2xl md:text-4xl font-bold text-gray-800 tracking-tight">Sales Lead KPI Dashboard</h1>
+                <p class="text-gray-500 mt-2 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" fill="none"
+                        viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    แสดงผลข้อมูลตามช่วงเวลาที่เลือก
+                </p>
+            </div>
+            <div
+                class="bg-blue-50 px-8 py-4 rounded-xl border border-blue-100 text-center w-full md:w-auto flex flex-col items-center">
+                <div class="text-sm text-blue-600 font-semibold uppercase tracking-wider mb-1">Total Leads (ยอดรวม)
+                </div>
+                <div id="totalLeads" class="text-4xl md:text-5xl font-black text-blue-700">0</div>
+            </div>
+        </header>
+
+        <div
+            class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-wrap md:flex-row gap-4 items-center">
+            <div class="flex items-center gap-2 w-full md:w-auto">
+                <label class="text-gray-600 font-medium whitespace-nowrap">เลือกปี:</label>
+                <select id="yearFilter"
+                    class="w-full md:w-32 border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white text-sm">
+                    <option value="all">ทุกปี</option>
+                </select>
+            </div>
+            <div class="flex items-center gap-2 w-full md:w-auto">
+                <label class="text-gray-600 font-medium whitespace-nowrap">เลือกเดือน:</label>
+                <select id="monthFilter"
+                    class="w-full md:w-40 border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white text-sm">
+                    <option value="all">ทุกเดือน</option>
+                </select>
+            </div>
+
+            <div class="flex items-center gap-2 w-full md:w-auto">
+                <label class="text-gray-600 font-medium whitespace-nowrap">สถานะ:</label>
+                <select id="statusFilter"
+                    class="w-full md:w-40 border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white text-sm">
+                    <option value="all">ทุกสถานะ</option>
+                    <option value="confirm">Confirm (ตกลง)</option>
+                    <option value="cancel">Cancel (ยกเลิก)</option>
+                    <option value="pending">รอติดตาม/ค้างงาน</option>
+                </select>
+            </div>
+
+            <div class="flex items-center gap-2 w-full md:ml-auto">
+                <div class="relative w-full md:w-72">
+                    <input type="text" id="searchInput" placeholder="ค้นหาลูกค้า, รายละเอียด, สถานที่..."
+                        class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-sans bg-gray-50 focus:bg-white transition-colors">
+                    <svg class="w-5 h-5 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor"
+                        viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="flex justify-between items-end mb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-gray-800">ยอดการติดต่อและงานค้างรายบุคคล</h2>
+                    <p class="text-sm text-gray-500 font-normal mt-1">แสดงจำนวน Leads ทั้งหมด
+                        และจำนวนงานที่ยังอยู่ระหว่าง "รอติดตาม (Pending)" ของเซลล์แต่ละท่าน</p>
+                </div>
+                <span
+                    class="text-xs text-blue-600 bg-blue-50 border border-blue-100 px-3 py-1 rounded-full shadow-sm flex items-center gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+                    </svg>
+                    คลิกที่การ์ดเพื่อกรองข้อมูล
+                </span>
+            </div>
+            <div id="kpiContainer" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 lg:col-span-2">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-800">แนวโน้มยอด Leads รายเดือน (Monthly Trend)</h2>
+                        <p class="text-sm text-gray-500 font-normal mt-1">แสดงจำนวนการติดต่อที่เข้ามาในแต่ละเดือน
+                            เพื่อดูการเติบโตและช่วงที่มีงานเยอะ (Peak Season)</p>
+                    </div>
+                </div>
+                <div class="relative h-72 w-full">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 lg:col-span-2">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-800">สถานะงานของเซลล์แต่ละคน (Lead Status by Sales)</h2>
+                        <p class="text-sm text-gray-500 font-normal mt-1">เปรียบเทียบสัดส่วนงานที่ Confirm แล้ว, ยกเลิก
+                            และยังค้างอยู่ของพนักงานแต่ละคน</p>
+                    </div>
+                </div>
+                <div class="relative h-72 w-full">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <h2 class="text-xl font-bold text-gray-800 text-center">สัดส่วนลีดตามเซลล์ (Share %)</h2>
+                <p class="text-sm text-gray-500 font-normal text-center mt-1 mb-4">แสดงสัดส่วนการหาลูกค้า (Market Share)
+                    ของเซลล์แต่ละท่านเทียบกับยอดรวม</p>
+                <div class="relative h-64 w-full flex justify-center">
+                    <canvas id="shareChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <h2 class="text-xl font-bold text-gray-800 text-center">ประเภทงานที่ได้รับความสนใจ (Job Types)</h2>
+                <p class="text-sm text-gray-500 font-normal text-center mt-1 mb-4">จัดกลุ่มประเภทงานยอดฮิตอัตโนมัติ
+                    ตามรายละเอียดที่ลูกค้าสอบถามเข้ามา</p>
+                <div class="relative h-64 w-full flex justify-center">
+                    <canvas id="jobTypeChart"></canvas>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-4 gap-4">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800">รายละเอียดงาน (Job Details)</h2>
+                    <p class="text-sm text-gray-500 font-normal mt-1">ข้อมูล 100 รายการล่าสุด เรียงจากวันที่บันทึกล่าสุด
+                        (สามารถใช้ช่องค้นหาด้านบนเพื่อสแกนหาข้อมูลที่ต้องการได้)</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <span id="tableFilterIndicator"
+                        class="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded-md hidden">กำลังกรองข้อมูล...</span>
+
+                    <div class="flex items-center bg-gray-50 border border-gray-200 rounded-lg p-1">
+                        <label
+                            class="text-[11px] text-gray-500 px-2 font-semibold uppercase tracking-wider hidden sm:block">ช่วงวันที่:</label>
+                        <input type="date" id="exportStartDate" title="วันที่เริ่มต้น"
+                            class="text-sm bg-white border border-gray-300 rounded-md px-2 py-1 outline-none focus:ring-1 focus:ring-red-500 text-gray-700 cursor-pointer">
+                        <span class="px-1 text-gray-400 text-sm font-medium">-</span>
+                        <input type="date" id="exportEndDate" title="วันที่สิ้นสุด"
+                            class="text-sm bg-white border border-gray-300 rounded-md px-2 py-1 outline-none focus:ring-1 focus:ring-red-500 text-gray-700 cursor-pointer">
+                    </div>
+
+                    <!-- แก้ไขให้เรียกใช้ฟังก์ชัน export PDF แบบปรับปรุงใหม่ -->
+                    <button onclick="exportTableToPDFWithDateRange()"
+                        class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-semibold py-1.5 px-3 rounded-lg text-sm transition-colors flex items-center gap-1.5 shadow-sm whitespace-nowrap">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+                            </path>
+                        </svg>
+                        Export PDF
+                    </button>
+                </div>
+            </div>
+
+            <div id="jobTableContainer"
+                class="overflow-x-auto rounded-lg border border-gray-200 max-h-[500px] overflow-y-auto relative shadow-inner">
+                <table class="min-w-full divide-y divide-gray-200" id="mainJobTable">
+                    <thead class="bg-gray-100 sticky top-0 z-10 shadow-sm">
+                        <tr>
+                            <th scope="col"
+                                class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+                                วันที่ (Date)</th>
+                            <th scope="col"
+                                class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+                                เซลล์ (Sales)</th>
+                            <th scope="col"
+                                class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+                                ลูกค้า/บริษัท & ติดต่อ</th>
+                            <th scope="col"
+                                class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
+                                รายละเอียดงาน (Job Detail)</th>
+                            <th scope="col"
+                                class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+                                สถานที่ (Location)</th>
+                            <th scope="col"
+                                class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+                                วันงาน (Event Date)</th>
+                            <th scope="col"
+                                class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+                                สถานะ (Status)</th>
+                            <th scope="col"
+                                class="px-4 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+                                จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="jobTableBody" class="bg-white divide-y divide-gray-100">
+                        <!-- Table rows will be inserted here by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Initialization Script -->
+    <script>
+        Chart.defaults.font.family = "'Kanit', sans-serif";
+        Chart.defaults.color = '#6b7280';
+
+        let jobDetailsData = [];
+        let selectedSalesperson = 'all';
+
+        const monthNamesThai = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        const fullMonthNamesThai = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+        const yearFilter = document.getElementById('yearFilter');
+        const monthFilter = document.getElementById('monthFilter');
+        const statusFilter = document.getElementById('statusFilter');
+        const searchInput = document.getElementById('searchInput');
+        const totalLeadsEl = document.getElementById('totalLeads');
+        const kpiContainer = document.getElementById('kpiContainer');
+        const tableBody = document.getElementById('jobTableBody');
+        const tableFilterIndicator = document.getElementById('tableFilterIndicator');
+
+        let trendChartInst, shareChartInst, jobTypeChartInst, statusChartInst;
+
+        const chartColors = ['#3b82f6', '#22c55e', '#a855f7', '#f97316', '#ec4899', '#14b8a6', '#6b7280', '#ef4444', '#8b5cf6'];
+        const cardBgColors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-orange-500', 'bg-pink-500', 'bg-teal-500', 'bg-red-500', 'bg-indigo-500'];
+        const textColors = ['text-blue-600', 'text-green-600', 'text-purple-600', 'text-orange-600', 'text-pink-600', 'text-teal-600', 'text-red-600', 'text-indigo-600'];
+
+        const badgeColors = {};
+
+        function getProfileImagePath(salesName) {
+            const placeholders = {
+                'พี่แพรว': 'https://www.setandservecatering.com/dashboard-kpi/img/preaw.png?text=Praew',
+                'พี่แอ๋ว': 'https://www.setandservecatering.com/dashboard-kpi/img/elle.png?text=Aew',
+                'พี่พล': 'https://www.setandservecatering.com/dashboard-kpi/img/pon.png?text=Phon',
+                'พี่เบน': 'https://www.setandservecatering.com/dashboard-kpi/img/ben.png?text=Ben',
+                'พี่ป้อม': 'https://www.setandservecatering.com/dashboard-kpi/img/pom.png?text=Pom',
+                'พี่ไก่': 'https://www.setandservecatering.com/dashboard-kpi/img/gm.png?text=Kai',
+            };
+            return placeholders[salesName] || `https://via.placeholder.com/150/CCCCCC/000000?text=${encodeURIComponent(salesName.substring(0, 3))}`;
+        }
+
+        function toggleSalespersonFilter(name) {
+            if (selectedSalesperson === name) {
+                selectedSalesperson = 'all';
+            } else {
+                selectedSalesperson = name;
+            }
+            applyFilters();
+        }
+
+        const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRafm0GTJtfvgbtPK8EW0g8iWzAeR-jGqJQqrYL3NItZHSz3mp1o9xWum9c1jlza7hgd5cpv2w_ocPr/pub?gid=0&single=true&output=csv';
+
+        // ฟังก์ชันกรองข้อมูลตาม filter ที่เลือกอยู่ในหน้า dashboard
+        function getFilteredData() {
+            const selYear = yearFilter.value;
+            const selMonth = monthFilter.value;
+            const selStatus = statusFilter.value;
+            const searchTerm = searchInput.value.toLowerCase().trim();
+
+            let data = jobDetailsData.filter(job => {
+                let matchYear = (selYear === 'all') || (job.year === selYear);
+                let matchMonth = (selMonth === 'all') || (job.monthNum === selMonth);
+
+                let matchStatus = true;
+                if (selStatus !== 'all') {
+                    const st = job.Status.toLowerCase();
+                    if (selStatus === 'confirm') matchStatus = st.includes('confirm') || st.includes('ตกลง') || st.includes('ได้งาน');
+                    else if (selStatus === 'cancel') matchStatus = st.includes('cancel') || st.includes('ยกเลิก') || st.includes('ไม่ได้งาน');
+                    else if (selStatus === 'pending') matchStatus = !st.includes('confirm') && !st.includes('cancel') && !st.includes('ตกลง') && !st.includes('ยกเลิก') && !st.includes('ได้งาน') && !st.includes('ไม่ได้งาน');
+                }
+
+                let matchSearch = true;
+                if (searchTerm) {
+                    matchSearch = job.CustomerName.toLowerCase().includes(searchTerm) || job.Company.toLowerCase().includes(searchTerm) || job.JobDetail.toLowerCase().includes(searchTerm) || job.Location.toLowerCase().includes(searchTerm) || job.Salesperson.toLowerCase().includes(searchTerm) || job.category.toLowerCase().includes(searchTerm) || job.Status.toLowerCase().includes(searchTerm) || job.Reason.toLowerCase().includes(searchTerm);
+                }
+                return matchYear && matchMonth && matchStatus && matchSearch;
+            });
+
+            if (selectedSalesperson !== 'all') {
+                data = data.filter(job => job.Salesperson === selectedSalesperson);
+            }
+            return data;
+        }
+
+        // --- ระบบ Export PDF (ใช้ html2pdf.js + iframe เพื่อรองรับ Thai และ capture ถูกต้อง) ---
+        function exportTableToPDFWithDateRange() {
+            const startDate = document.getElementById('exportStartDate').value;
+            const endDate = document.getElementById('exportEndDate').value;
+
+            if ((startDate && !endDate) || (!startDate && endDate)) {
+                alert('กรุณาเลือกช่วงเวลาให้ครบทั้ง "วันที่เริ่มต้น" และ "วันที่สิ้นสุด" ครับ\nหรือปล่อยว่างทั้งคู่เพื่อ Export ข้อมูลทั้งหมด');
+                return;
+            }
+            if (startDate && endDate && startDate > endDate) {
+                alert('วันที่เริ่มต้น ต้องไม่มาทีหลังวันที่สิ้นสุดครับ');
+                return;
+            }
+
+            // ใช้ filter เดียวกับหน้า dashboard (ปี/เดือน/สถานะ/ค้นหา/เซลล์)
+            let exportData = getFilteredData();
+
+            if (startDate && endDate) {
+                let filtered = exportData.filter(job => {
+                    if (!job.isoDate) return false;
+                    return job.isoDate >= startDate && job.isoDate <= endDate;
+                });
+                // fallback ปรับปีอัตโนมัติ
+                if (filtered.length === 0) {
+                    const tryYear = (d, o) => { const p = d.split('-'); p[0] = String(parseInt(p[0]) + o); return p.join('-'); };
+                    const af = exportData.filter(j => j.isoDate && j.isoDate >= tryYear(startDate, -543) && j.isoDate <= tryYear(endDate, -543));
+                    if (af.length > 0) { filtered = af; }
+                    else {
+                        const af2 = exportData.filter(j => j.isoDate && j.isoDate >= tryYear(startDate, -1) && j.isoDate <= tryYear(endDate, -1));
+                        if (af2.length > 0) { filtered = af2; }
+                        else { alert('ไม่พบข้อมูลในช่วงวันที่นี้\nวันที่ในระบบเป็น ค.ศ. เช่น พ.ศ.2568 = ค.ศ.2025\nกด "Export ทั้งหมด" เพื่อ export ข้อมูลที่กรองอยู่ทั้งหมด'); return; }
+                    }
+                }
+                exportData = filtered;
+            }
+
+            exportData.sort((a, b) => {
+                if (!a.isoDate && !b.isoDate) return 0;
+                if (!a.isoDate) return 1;
+                if (!b.isoDate) return -1;
+                return String(a.isoDate).localeCompare(String(b.isoDate));
+            });
+
+            if (exportData.length === 0) { alert('ไม่มีข้อมูลสำหรับ Export'); return; }
+
+            // เปิดหน้าต่าง Preview แล้วให้ผู้ใช้กด Ctrl+P → Save as PDF
+            const periodLabel = (startDate && endDate)
+                ? `${startDate} ถึง ${endDate}`
+                : 'ข้อมูลที่กรองอยู่ทั้งหมด';
+
+            let rows = '';
+            exportData.forEach((job, idx) => {
+                const bg = idx % 2 === 0 ? '#fff' : '#f0f4ff';
+                const st = (job.Status || '').toLowerCase();
+                let stTxt = job.Status || 'รอติดตาม';
+                let stClr = '#c05000';
+                if (st.includes('confirm') || st.includes('ตกลง') || st.includes('ได้งาน')) { stTxt = 'Confirm'; stClr = '#15803d'; }
+                else if (st.includes('cancel') || st.includes('ยกเลิก') || st.includes('ไม่ได้งาน')) { stTxt = 'Cancel'; stClr = '#b91c1c'; }
+                const cust = [job.CustomerName !== '-' ? job.CustomerName : '', job.Company !== '-' ? job.Company : ''].filter(Boolean).join(' / ');
+                rows += `<tr style="background:${bg}">
+                    <td>${idx + 1}</td>
+                    <td style="white-space:nowrap">${job.displayDate}</td>
+                    <td style="white-space:nowrap">${job.Salesperson}</td>
+                    <td>${cust || '-'}</td>
+                    <td>${job.JobDetail}</td>
+                    <td>${job.Location !== '-' ? job.Location : '-'}</td>
+                    <td style="white-space:nowrap">${job.EventDate !== '-' ? job.EventDate : '-'}</td>
+                    <td style="white-space:nowrap;color:${stClr};font-weight:700">${stTxt}</td>
+                </tr>`;
+            });
+
+            const printHtml = `<!DOCTYPE html>
+<html lang="th"><head>
+<meta charset="UTF-8">
+<title>รายงาน Sales Lead SS MTD – ${periodLabel}</title>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family:'Kanit',sans-serif; }
+    body { padding:20px; background:#fff; color:#333; }
+    .header { margin-bottom:12px; }
+    .header h1 { font-size:18px; font-weight:700; color:#1e3a8a; }
+    .header p { font-size:11px; color:#6b7280; margin-top:3px; }
+    .toolbar { margin-bottom:15px; padding:10px 15px; background:#f0f4ff; border-radius:8px; display:flex; align-items:center; gap:12px; }
+    .toolbar button { padding:8px 20px; border:none; border-radius:6px; font-size:13px; font-weight:600; cursor:pointer; font-family:'Kanit',sans-serif; }
+    .btn-print { background:#1e3a8a; color:#fff; }
+    .btn-print:hover { background:#1e40af; }
+    .btn-close { background:#e5e7eb; color:#333; }
+    .btn-close:hover { background:#d1d5db; }
+    .toolbar span { font-size:12px; color:#6b7280; }
+    table { width:100%; border-collapse:collapse; font-size:11px; table-layout:fixed; }
+    th { background:#1e3a8a; color:#fff; padding:6px 8px; text-align:left; border:1px solid #1e3a8a; font-weight:600; }
+    td { padding:5px 8px; border:1px solid #ddd; word-break:break-word; overflow:hidden; }
+    col.c0{width:3%} col.c1{width:9%} col.c2{width:8%} col.c3{width:14%} col.c4{width:30%} col.c5{width:14%} col.c6{width:12%} col.c7{width:10%}
+    @media print {
+        .toolbar { display:none !important; }
+        body { padding:10px; }
+        @page { size:A4 landscape; margin:10mm; }
+        table { font-size:9px; }
+        td { padding:3px 5px; }
+    }
+</style>
+</head><body>
+    <div class="toolbar">
+        <button class="btn-print" onclick="window.print()">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
+        <button class="btn-close" onclick="window.close()">✕ ปิด</button>
+        <span>กด Ctrl+P แล้วเลือก "Save as PDF" หรือเลือกเครื่องพิมพ์</span>
+    </div>
+    <div class="header">
+        <h1>รายงาน Sales Lead SS MTD</h1>
+        <p>ช่วงเวลา: ${periodLabel} | จำนวน: ${exportData.length} รายการ</p>
+    </div>
+    <table>
+        <colgroup>
+            <col class="c0"><col class="c1"><col class="c2"><col class="c3">
+            <col class="c4"><col class="c5"><col class="c6"><col class="c7">
+        </colgroup>
+        <thead><tr>
+            <th style="text-align:center">#</th><th>วันที่</th><th>เซลล์</th><th>ลูกค้า/บริษัท</th>
+            <th>รายละเอียดงาน</th><th>สถานที่</th><th>วันงาน</th><th>สถานะ</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+    </table>
+</body></html>`;
+
+            const printWin = window.open('', '_blank');
+            if (printWin) {
+                printWin.document.write(printHtml);
+                printWin.document.close();
+            } else {
+                alert('กรุณาอนุญาต popup เพื่อเปิดหน้า Preview');
+            }
+        }
+
+        function exportAllToPDF() {
+            document.getElementById('exportStartDate').value = '';
+            document.getElementById('exportEndDate').value = '';
+            exportTableToPDFWithDateRange();
+        }
+
+        async function fetchCSVData() {
+            try {
+                const cacheBuster = '&t=' + new Date().getTime();
+                const response = await fetch(csvUrl + cacheBuster);
+
+                if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                const csvText = await response.text();
+                processData(csvText);
+            } catch (error) {
+                console.error("Error fetching data:", error);
+                document.getElementById('loadingOverlay').innerHTML = `<div class="text-red-500 font-bold text-xl text-center bg-white p-6 rounded-xl shadow-lg border border-red-100">เกิดข้อผิดพลาดในการโหลดข้อมูล<br><span class="text-sm font-normal text-gray-600 mt-2 block">${error.message}</span></div>`;
+            }
+        }
+
+        function parseCSV(text) {
+            let p = '', row = [''], ret = [row], i = 0, r = 0, s = !0, l;
+            for (let l of text) {
+                if ('"' === l) {
+                    if (s && l === p) row[i] += l;
+                    s = !s;
+                } else if (',' === l && s) l = row[++i] = '';
+                else if ('\n' === l && s) {
+                    if ('\r' === p) row[i] = row[i].slice(0, -1);
+                    row = ret[++r] = [l = '']; i = 0;
+                } else row[i] += l;
+                p = l;
+            }
+            return ret;
+        }
+
+        function processData(csvText) {
+            if (csvText.trim().toLowerCase().startsWith('<!doctype html>') || csvText.trim().toLowerCase().startsWith('<html')) {
+                document.getElementById('loadingOverlay').innerHTML = `<div class="text-red-500 font-bold text-xl text-center bg-white p-6 rounded-xl shadow-lg border border-red-100"><div class="text-4xl mb-3">🔒</div>ดึงข้อมูลไม่ได้เนื่องจากไฟล์ติดสิทธิ์การเข้าถึง<br><span class="text-sm font-normal text-gray-600 mt-2 block">กรุณาเปิดไฟล์ Google Sheets ต้นทางแล้วไปที่<br><b>ไฟล์ (File) > แชร์ (Share) > เผยแพร่ทางเว็บ (Publish to web)</b><br>จากนั้นกดเผยแพร่ให้เรียบร้อยครับ</span></div>`;
+                return;
+            }
+
+            const parsedData = parseCSV(csvText);
+            if (parsedData.length < 2) {
+                document.getElementById('loadingOverlay').innerHTML = `<div class="text-orange-500 font-bold text-xl text-center bg-white p-6 rounded-xl shadow-lg border border-orange-100">⚠️ ไม่พบข้อมูลในลิงก์ที่ให้มา<br><span class="text-sm font-normal text-gray-600 mt-2 block">ไฟล์ตารางอาจจะว่างเปล่า หรือ GID ชี้ไปผิดแท็บครับ</span></div>`;
+                return;
+            }
+
+            const headers = parsedData[0].map(h => h ? h.trim() : '');
+            const colMap = {
+                'ว/ด/ป': -1, 'เซลล์': -1, 'ชื่อบริษัท / สมาคม / ศูนย์ราชการ': -1,
+                'ประเภทอาหาร/จำนวนแขก': -1, 'สถานที่': -1, 'ชื่อลูกค้า': -1, 'รูปโปรไฟล์': -1,
+                'สถานะ': -1, 'เหตุผล': -1,
+                'เบอร์ติดต่อ': -1, 'อีเมลล์/ไลน์': -1,
+                'วันงาน': -1
+            };
+
+            headers.forEach((h, index) => {
+                let lowerH = h.toLowerCase().replace(/\s+/g, '');
+                if ((lowerH.includes('ว/ด/ป') || lowerH.includes('วันที่') || lowerH.includes('date') || lowerH.includes('timestamp')) && colMap['ว/ด/ป'] === -1 && !lowerH.includes('วันงาน') && !lowerH.includes('จัดงาน')) colMap['ว/ด/ป'] = index;
+                else if ((lowerH.includes('เซลล์') || lowerH.includes('sales')) && colMap['เซลล์'] === -1) colMap['เซลล์'] = index;
+                else if ((lowerH.includes('บริษัท') || lowerH.includes('ศูนย์ราชการ')) && colMap['ชื่อบริษัท / สมาคม / ศูนย์ราชการ'] === -1) colMap['ชื่อบริษัท / สมาคม / ศูนย์ราชการ'] = index;
+                else if ((lowerH.includes('ประเภทอาหาร') || lowerH.includes('จำนวนแขก') || lowerH.includes('รายละเอียด')) && colMap['ประเภทอาหาร/จำนวนแขก'] === -1) colMap['ประเภทอาหาร/จำนวนแขก'] = index;
+                else if ((lowerH.includes('สถานที่') || lowerH.includes('location')) && colMap['สถานที่'] === -1) colMap['สถานที่'] = index;
+                else if ((lowerH.includes('ชื่อลูกค้า') || lowerH.includes('customer')) && colMap['ชื่อลูกค้า'] === -1) colMap['ชื่อลูกค้า'] = index;
+                else if ((lowerH.includes('รูปโปรไฟล์') || lowerH.includes('profile')) && colMap['รูปโปรไฟล์'] === -1) colMap['รูปโปรไฟล์'] = index;
+                else if ((lowerH.includes('สถานะ') || lowerH.includes('status')) && colMap['สถานะ'] === -1) colMap['สถานะ'] = index;
+                else if ((lowerH.includes('เหตุผล') || lowerH.includes('reason')) && colMap['เหตุผล'] === -1) colMap['เหตุผล'] = index;
+                else if ((lowerH.includes('เบอร์') || lowerH.includes('phone') || lowerH.includes('ติดต่อ')) && colMap['เบอร์ติดต่อ'] === -1) colMap['เบอร์ติดต่อ'] = index;
+                else if ((lowerH.includes('อีเมลล์') || lowerH.includes('ไลน์') || lowerH.includes('email') || lowerH.includes('line')) && colMap['อีเมลล์/ไลน์'] === -1) colMap['อีเมลล์/ไลน์'] = index;
+                else if ((lowerH.includes('วันงาน') || lowerH.includes('วันจัดงาน') || lowerH.includes('event')) && colMap['วันงาน'] === -1) colMap['วันงาน'] = index;
+            });
+
+            let isNewFormat = (headers[0] && headers[0].includes('วันที่'));
+            let dateIdx = colMap['ว/ด/ป'] > -1 ? colMap['ว/ด/ป'] : (isNewFormat ? 0 : 1);
+            let salesIdx = colMap['เซลล์'] > -1 ? colMap['เซลล์'] : (isNewFormat ? 1 : 2);
+            let companyIdx = colMap['ชื่อบริษัท / สมาคม / ศูนย์ราชการ'] > -1 ? colMap['ชื่อบริษัท / สมาคม / ศูนย์ราชการ'] : (isNewFormat ? 3 : 4);
+            let detailIdx = colMap['ประเภทอาหาร/จำนวนแขก'] > -1 ? colMap['ประเภทอาหาร/จำนวนแขก'] : (isNewFormat ? 4 : 5);
+            let locationIdx = colMap['สถานที่'] > -1 ? colMap['สถานที่'] : (isNewFormat ? 7 : 8);
+            let customerIdx = colMap['ชื่อลูกค้า'] > -1 ? colMap['ชื่อลูกค้า'] : (isNewFormat ? 8 : 9);
+            let profilePicIdx = colMap['รูปโปรไฟล์'] > -1 ? colMap['รูปโปรไฟล์'] : 13;
+            let statusIdx = colMap['สถานะ'];
+            let reasonIdx = colMap['เหตุผล'];
+
+            // แก้ไขฟังก์ชันตรวจสอบวันที่ ให้รองรับเดือนภาษาอังกฤษ (เช่น Feb, Mar) ด้วย
+            const isDateString = (str) => {
+                if (!str) return false;
+                let s = str.trim();
+                return /^(\d{1,4}[-\/]\d{1,2}[-\/]\d{1,4})/.test(s) || /^(\d{1,2})\s*([ก-๙a-zA-Z]+)\s*(\d{2,4})?/.test(s);
+            };
+
+            jobDetailsData = [];
+            const yearsSet = new Set();
+            const monthsSet = new Set();
+
+            for (let i = 1; i < parsedData.length; i++) {
+                const row = parsedData[i];
+                if (!row || row.length < 3) continue;
+
+                let rawCustomer = (colMap['ชื่อลูกค้า'] > -1 && row[colMap['ชื่อลูกค้า']]) ? row[colMap['ชื่อลูกค้า']].trim() : '';
+                let rawCompany = (colMap['ชื่อบริษัท / สมาคม / ศูนย์ราชการ'] > -1 && row[colMap['ชื่อบริษัท / สมาคม / ศูนย์ราชการ']]) ? row[colMap['ชื่อบริษัท / สมาคม / ศูนย์ราชการ']].trim() : '';
+                let rawDetail = (colMap['ประเภทอาหาร/จำนวนแขก'] > -1 && row[colMap['ประเภทอาหาร/จำนวนแขก']]) ? row[colMap['ประเภทอาหาร/จำนวนแขก']].trim() : '';
+                let rawSalesCheck = row[salesIdx] ? row[salesIdx].trim() : '';
+
+                if (!rawSalesCheck && !rawCustomer && !rawCompany && !rawDetail) continue;
+
+                let salesName = rawSalesCheck;
+
+                if (salesName === '' || salesName === '-' || salesName.length > 30) {
+                    salesName = 'ไม่ระบุ';
+                } else {
+                    if (salesName.includes('พล') && !salesName.includes('พี่')) salesName = 'พี่พล';
+                    if (salesName.includes('แอ๋ว') && !salesName.includes('พี่')) salesName = 'พี่แอ๋ว';
+                    if (salesName.includes('ป้อม') && !salesName.includes('พี่')) salesName = 'พี่ป้อม';
+                    if (salesName.includes('เบน') && !salesName.includes('พี่')) salesName = 'พี่เบน';
+                    if (salesName.includes('แพรว') && !salesName.includes('พี่')) salesName = 'พี่แพรว';
+                    if (salesName.includes('ไก่') && !salesName.includes('พี่')) salesName = 'พี่ไก่';
+
+                    if (salesName === 'พี่ี่พล') salesName = 'พี่พล';
+                    if (salesName === 'พี่แอ๋๋ว') salesName = 'พี่แอ๋ว';
+                    if (salesName === 'พี่ี่ป้อม') salesName = 'พี่ป้อม';
+                    if (salesName === 'GM พี่ไก่') salesName = 'พี่ไก่';
+                }
+
+                let rawDate = '-';
+
+                if (row[dateIdx] && isDateString(row[dateIdx])) {
+                    rawDate = row[dateIdx].trim();
+                } else if (row[dateIdx] && row[dateIdx].toLowerCase().includes('week') && row[dateIdx + 1] && isDateString(row[dateIdx + 1])) {
+                    rawDate = row[dateIdx + 1].trim();
+                } else {
+                    for (let c = 0; c < Math.min(row.length, 4); c++) {
+                        if (row[c] && isDateString(row[c])) {
+                            rawDate = row[c].trim();
+                            break;
+                        }
+                    }
+                }
+
+                let rawPhone = (colMap['เบอร์ติดต่อ'] > -1 && row[colMap['เบอร์ติดต่อ']]) ? row[colMap['เบอร์ติดต่อ']].trim() : '-';
+                if (rawPhone.startsWith("'")) rawPhone = rawPhone.substring(1);
+
+                const job = {
+                    Date: rawDate,
+                    Salesperson: salesName,
+                    Company: (row[companyIdx] && row[companyIdx].trim() !== '') ? row[companyIdx].trim() : '-',
+                    JobDetail: (row[detailIdx] && row[detailIdx].trim() !== '') ? row[detailIdx].trim() : '-',
+                    Location: (row[locationIdx] && row[locationIdx].trim() !== '') ? row[locationIdx].trim() : '-',
+                    CustomerName: (row[customerIdx] && row[customerIdx].trim() !== '') ? row[customerIdx].trim() : '-',
+                    ProfilePicUrl: (profilePicIdx > -1 && row[profilePicIdx] && row[profilePicIdx].trim() !== '') ? row[profilePicIdx].trim() : null,
+                    Status: (statusIdx > -1 && row[statusIdx]) ? row[statusIdx].trim() : '',
+                    Reason: (reasonIdx > -1 && row[reasonIdx]) ? row[reasonIdx].trim() : '',
+                    Phone: rawPhone,
+                    EmailLine: (colMap['อีเมลล์/ไลน์'] > -1 && row[colMap['อีเมลล์/ไลน์']]) ? row[colMap['อีเมลล์/ไลน์']].trim() : '-',
+                    EventDate: (colMap['วันงาน'] > -1 && row[colMap['วันงาน']]) ? row[colMap['วันงาน']].trim() : '-'
+                };
+
+                let y = null, m = null, day = null;
+                const d = String(job.Date).trim();
+                let displayDate = d;
+
+                let match1 = d.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+                let match2 = d.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{2,4})/);
+                // แก้ไขการแยกข้อมูล ให้รองรับภาษาอังกฤษ
+                let match3 = d.match(/^(\d{1,2})\s*([ก-๙a-zA-Z]+)\s*(\d{2,4})?/);
+
+                if (match1) {
+                    y = parseInt(match1[1]); m = parseInt(match1[2]); day = parseInt(match1[3]);
+                } else if (match2) {
+                    day = parseInt(match2[1]); m = parseInt(match2[2]); y = parseInt(match2[3]);
+                } else if (match3) {
+                    day = parseInt(match3[1]);
+                    const thaiMonths = ['มค', 'กพ', 'มีค', 'เมย', 'พค', 'มิย', 'กค', 'สค', 'กย', 'ตค', 'พย', 'ธค', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+                    const engMonths = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+                    let mStr = match3[2].trim().toLowerCase();
+                    let mIndex = thaiMonths.findIndex(tm => mStr.includes(tm));
+
+                    // ถ้าระบุเป็นภาษาอังกฤษ เช่น Feb, Mar
+                    if (mIndex === -1) {
+                        mIndex = engMonths.findIndex(em => mStr.includes(em));
+                        if (mIndex > -1) m = mIndex + 1;
+                    } else {
+                        m = (mIndex % 12) + 1;
+                    }
+
+                    // ปรับค่าตั้งต้นเป็นปีปัจจุบัน (แทนที่จะล็อค 2025 เหมือนเวอร์ชันแรก)
+                    if (match3[3]) y = parseInt(match3[3]);
+                    else y = new Date().getFullYear();
+                }
+
+                if (y) {
+                    if (y < 100) y += 2000;
+                    if (y > 2500) y -= 543;
+                    job.year = y.toString();
+                    yearsSet.add(job.year);
+                } else {
+                    job.year = 'Unknown';
+                }
+
+                if (m && m >= 1 && m <= 12) {
+                    job.monthNum = m.toString().padStart(2, '0');
+                    job.monthIdx = m - 1;
+                    job.monthShort = monthNamesThai[job.monthIdx];
+                    job.monthFull = fullMonthNamesThai[job.monthIdx];
+                    monthsSet.add(job.monthNum);
+                } else {
+                    job.monthNum = 'Unknown';
+                    job.monthShort = 'ไม่ระบุ';
+                }
+
+                if (y && m && day) {
+                    displayDate = `${day} ${job.monthShort} ${parseInt(job.year) + 543}`;
+                }
+                job.displayDate = displayDate;
+
+                job.isoDate = (y && m && day) ? `${job.year}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}` : null;
+
+                job.periodKey = (job.year !== 'Unknown' && job.monthNum !== 'Unknown') ? `${job.year}-${job.monthNum}` : 'Unknown';
+                job.periodLabel = (job.year !== 'Unknown' && job.monthNum !== 'Unknown') ? `${job.monthShort} ${parseInt(job.year) + 543}` : 'ไม่ระบุ';
+
+                const detailStr = job.JobDetail.toLowerCase();
+                if (detailStr.includes('ซุ้ม') || detailStr.includes('stall') || detailStr.includes('station') || detailStr.includes('สเตชั่น') || detailStr.includes('ออกร้าน')) job.category = 'ซุ้มอาหาร / Food Station';
+                else if (detailStr.includes('บุฟเฟ่') || detailStr.includes('buffet') || detailStr.includes('บัฟเฟ่')) job.category = 'บุฟเฟต์';
+                else if (detailStr.includes('ค็อกเทล') || detailStr.includes('cocktail') || detailStr.includes('canapé') || detailStr.includes('canape') || detailStr.includes('คานาเป้') || detailStr.includes('finger food')) job.category = 'ค็อกเทล / คานาเป้';
+                else if (detailStr.includes('เบรค') || detailStr.includes('break') || detailStr.includes('snack') || detailStr.includes('ของว่าง') || detailStr.includes('ขนม') || detailStr.includes('tea') || detailStr.includes('กาแฟ') || detailStr.includes('coffee')) job.category = 'คอฟฟี่เบรค / ของว่าง';
+                else if (detailStr.includes('โต๊ะจีน')) job.category = 'โต๊ะจีน';
+                else if (detailStr.includes('set') || detailStr.includes('เซท') || detailStr.includes('เซ็ต') || detailStr.includes('กล่อง') || detailStr.includes('box') || detailStr.includes('meal') || detailStr.includes('ข้าวกล่อง')) job.category = 'เซ็ตเมนู / อาหารกล่อง';
+                else if (detailStr.includes('ไอศกรีม') || detailStr.includes('ice cream') || detailStr.includes('oem') || detailStr.includes('hamper') || detailStr.includes('ของขวัญ') || detailStr.includes('ตรุษจีน') || detailStr.includes('ปีใหม่') || detailStr.includes('กระเช้า')) job.category = 'ไอศกรีม / OEM / เทศกาล';
+                else if (detailStr.includes('เช่า') || detailStr.includes('อุปกรณ์') || detailStr.includes('สถานที่') || detailStr.includes('napkin') || detailStr.includes('prop')) job.category = 'เช่าอุปกรณ์ / สถานที่';
+                else if (detailStr.includes('จัดเลี้ยง') || detailStr.includes('catering') || detailStr.includes('party') || detailStr.includes('ปาร์ตี้') || detailStr.includes('เลี้ยง') || detailStr.includes('งานแต่ง') || detailStr.includes('wedding') || detailStr.includes('สัมมนา') || detailStr.includes('event') || detailStr.includes('อีเว้นท์')) job.category = 'จัดเลี้ยงทั่วไป (Catering)';
+                else job.category = 'อื่นๆ';
+
+                jobDetailsData.push(job);
+            }
+
+            if (jobDetailsData.length === 0) {
+                document.getElementById('loadingOverlay').innerHTML = `<div class="text-orange-500 font-bold text-xl text-center bg-white p-6 rounded-xl shadow-lg border border-orange-100">⚠️ ค้นหาข้อมูลไม่เจอ<br><span class="text-sm font-normal text-gray-600 mt-2 block">ระบบไม่พบคอลัมน์ที่ตรงกับข้อมูล หรือไม่มีรายการเลยครับ</span></div>`;
+                return;
+            }
+
+            buildFilters(yearsSet, monthsSet);
+            initCharts();
+            applyFilters();
+
+            document.getElementById('loadingOverlay').style.display = 'none';
+            document.getElementById('mainContent').style.display = 'block';
+        }
+
+        function buildFilters(yearsSet, monthsSet) {
+            yearFilter.innerHTML = '<option value="all">ทุกปี</option>';
+            monthFilter.innerHTML = '<option value="all">ทุกเดือน</option>';
+
+            Array.from(yearsSet).sort().forEach(y => {
+                if (y !== 'Unknown') {
+                    const opt = document.createElement('option');
+                    opt.value = y; opt.text = parseInt(y) + 543;
+                    yearFilter.appendChild(opt);
+                }
+            });
+
+            Array.from(monthsSet).sort().forEach(m => {
+                if (m !== 'Unknown') {
+                    const opt = document.createElement('option');
+                    opt.value = m; opt.text = fullMonthNamesThai[parseInt(m) - 1];
+                    monthFilter.appendChild(opt);
+                }
+            });
+        }
+
+        function applyFilters() {
+            const selectedYear = yearFilter.value;
+            const selectedMonth = monthFilter.value;
+            const selectedStatus = statusFilter.value;
+            const searchTerm = searchInput.value.toLowerCase().trim();
+
+            let baseFiltered = jobDetailsData.filter(job => {
+                let matchYear = (selectedYear === 'all') || (job.year === selectedYear);
+                let matchMonth = (selectedMonth === 'all') || (job.monthNum === selectedMonth);
+
+                let matchStatus = true;
+                if (selectedStatus !== 'all') {
+                    const statusText = job.Status.toLowerCase();
+                    if (selectedStatus === 'confirm') {
+                        matchStatus = statusText.includes('confirm') || statusText.includes('ตกลง') || statusText.includes('ได้งาน');
+                    } else if (selectedStatus === 'cancel') {
+                        matchStatus = statusText.includes('cancel') || statusText.includes('ยกเลิก') || statusText.includes('ไม่ได้งาน');
+                    } else if (selectedStatus === 'pending') {
+                        matchStatus = !statusText.includes('confirm') && !statusText.includes('cancel') && !statusText.includes('ตกลง') && !statusText.includes('ยกเลิก') && !statusText.includes('ได้งาน') && !statusText.includes('ไม่ได้งาน');
+                    }
+                }
+
+                let matchSearch = true;
+                if (searchTerm) {
+                    matchSearch = (
+                        job.CustomerName.toLowerCase().includes(searchTerm) ||
+                        job.Company.toLowerCase().includes(searchTerm) ||
+                        job.JobDetail.toLowerCase().includes(searchTerm) ||
+                        job.Location.toLowerCase().includes(searchTerm) ||
+                        job.Salesperson.toLowerCase().includes(searchTerm) ||
+                        job.category.toLowerCase().includes(searchTerm) ||
+                        job.Status.toLowerCase().includes(searchTerm) ||
+                        job.Reason.toLowerCase().includes(searchTerm)
+                    );
+                }
+                return matchYear && matchMonth && matchStatus && matchSearch;
+            });
+
+            let fullyFiltered = baseFiltered;
+            if (selectedSalesperson !== 'all') {
+                fullyFiltered = baseFiltered.filter(job => job.Salesperson === selectedSalesperson);
+                tableFilterIndicator.classList.remove('hidden');
+                tableFilterIndicator.innerText = `กำลังดูข้อมูลของ: ${selectedSalesperson} (คลิกการ์ดซ้ำเพื่อยกเลิก)`;
+            } else {
+                tableFilterIndicator.classList.add('hidden');
+            }
+
+            totalLeadsEl.innerText = fullyFiltered.length;
+
+            updateKPIs(baseFiltered);
+            updateTable(fullyFiltered);
+            updateCharts(fullyFiltered);
+        }
+
+        function getBadgeColor(salesName) {
+            if (!badgeColors[salesName]) {
+                const colorTypes = ['blue', 'green', 'purple', 'orange', 'pink', 'teal', 'red', 'indigo'];
+                const selected = colorTypes[Object.keys(badgeColors).length % colorTypes.length];
+                badgeColors[salesName] = `bg-${selected}-100 text-${selected}-800`;
+            }
+            return badgeColors[salesName];
+        }
+
+        function updateKPIs(data) {
+            const counts = {};
+            const pendingCounts = {};
+
+            data.forEach(d => {
+                counts[d.Salesperson] = (counts[d.Salesperson] || 0) + 1;
+
+                const statLower = (d.Status || '').toLowerCase();
+                const isConfirm = statLower.includes('confirm') || statLower.includes('ตกลง') || statLower.includes('ได้งาน');
+                const isCancel = statLower.includes('cancel') || statLower.includes('ยกเลิก') || statLower.includes('ไม่ได้งาน');
+                if (!isConfirm && !isCancel) {
+                    pendingCounts[d.Salesperson] = (pendingCounts[d.Salesperson] || 0) + 1;
+                }
+            });
+
+            const sortedSales = Object.entries(counts)
+                .sort((a, b) => b[1] - a[1])
+                .filter(sale => sale[0] !== 'ไม่ระบุ' && sale[0] !== '-');
+
+            kpiContainer.innerHTML = '';
+            if (sortedSales.length === 0) {
+                kpiContainer.innerHTML = '<div class="col-span-full text-center text-gray-500 py-4">ไม่มีข้อมูลในช่วงเวลาที่เลือก</div>';
+                return;
+            }
+
+            sortedSales.forEach((sale, index) => {
+                const name = sale[0];
+                const count = sale[1];
+                const pCount = pendingCounts[name] || 0;
+
+                const cBg = cardBgColors[index % cardBgColors.length];
+                const cTx = textColors[index % textColors.length];
+
+                const imgPath = getProfileImagePath(name);
+
+                const isSelected = selectedSalesperson === name;
+                const isNotSelected = selectedSalesperson !== 'all' && !isSelected;
+
+                const stateClasses = isSelected ?
+                    `ring-4 ring-offset-2 ring-${cBg.split('-')[1]}-400 scale-105 z-10 bg-white` :
+                    (isNotSelected ? 'opacity-40 grayscale-[50%] scale-95' : 'bg-white');
+
+                kpiContainer.innerHTML += `
+                    <div title="คลิกเพื่อดูเฉพาะข้อมูลของ ${name}" onclick="toggleSalespersonFilter('${name}')" class="cursor-pointer transition-all duration-300 transform p-3 sm:p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col items-center text-center relative overflow-hidden card-hover ${stateClasses} min-h-[140px] justify-between">
+                        <div class="absolute top-0 left-0 w-full h-1 ${cBg}"></div>
+                        
+                        <div class="w-full flex justify-start mb-2">
+                            <span class="text-gray-400 text-[9px] sm:text-[10px] font-bold tracking-widest uppercase">อันดับ ${index + 1}</span>
+                        </div>
+                        
+                        <img src="${imgPath}" alt="${name}" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full mb-2 border-2 border-gray-50 shadow-sm object-cover bg-white" onerror="this.onerror=null; this.src='https://via.placeholder.com/150/f3f4f6/9ca3af?text=Profile';">
+                        
+                        <div class="w-full">
+                            <div class="text-gray-700 font-bold text-xs sm:text-sm truncate w-full px-1 mb-1">${name}</div>
+                            <div class="flex items-baseline justify-center gap-1">
+                                <span class="text-xl sm:text-3xl font-black ${cTx} leading-none">${count}</span>
+                                <span class="text-[9px] sm:text-[10px] text-gray-400 font-medium">งาน</span>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-2 w-full">
+                            <div class="inline-block text-[10px] sm:text-[11px] font-semibold bg-orange-50 text-orange-600 border border-orange-100 px-2 py-0.5 sm:py-1 rounded-full w-full max-w-[120px] truncate shadow-sm">
+                                ค้าง: ${pCount}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function updateTable(data) {
+            tableBody.innerHTML = '';
+            if (data.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-sm text-gray-500">ไม่พบข้อมูลที่ค้นหา</td></tr>';
+                return;
+            }
+
+            const sortedDataForTable = [...data].sort((a, b) => {
+                const keyA = a.periodKey || 'Unknown';
+                const keyB = b.periodKey || 'Unknown';
+                if (keyA === 'Unknown' && keyB === 'Unknown') return 0;
+                if (keyA === 'Unknown') return 1;
+                if (keyB === 'Unknown') return -1;
+                return String(keyB).localeCompare(String(keyA));
+            });
+
+            const displayData = sortedDataForTable.slice(0, 100);
+
+            displayData.forEach((job) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-blue-50/50 transition-colors duration-150';
+
+                tr.setAttribute('data-iso-date', job.isoDate || 'null');
+
+                let customerDisplay = job.CustomerName !== '-' ? `<span class="font-medium text-gray-900">${job.CustomerName}</span>` : '';
+                if (job.Company !== '-') {
+                    customerDisplay += customerDisplay ? `<br><span class="text-xs text-gray-500 flex items-center gap-1 mt-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>${job.Company}</span>` : `<span class="text-xs text-gray-500">${job.Company}</span>`;
+                }
+
+                // เพิ่มการแสดงเบอร์โทรศัพท์
+                if (job.Phone && job.Phone !== '-') {
+                    customerDisplay += `<div class="text-xs text-blue-600 font-medium flex items-center gap-1 mt-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path></svg>${job.Phone}</div>`;
+                }
+
+                if (!customerDisplay) customerDisplay = '<span class="text-gray-400">-</span>';
+
+                let bColor = getBadgeColor(job.Salesperson);
+
+                let statusHtml = '';
+                const statLower = job.Status.toLowerCase();
+                if (statLower.includes('confirm') || statLower.includes('ตกลง') || statLower.includes('ได้งาน')) {
+                    statusHtml = `<span class="px-2 py-1 inline-flex text-xs leading-4 font-semibold rounded-md bg-green-100 text-green-800 border border-green-200">Confirm</span>`;
+                } else if (statLower.includes('cancel') || statLower.includes('ยกเลิก') || statLower.includes('ไม่ได้งาน')) {
+                    statusHtml = `<span class="px-2 py-1 inline-flex text-xs leading-4 font-semibold rounded-md bg-red-100 text-red-800 border border-red-200">Cancel</span>`;
+                    if (job.Reason) {
+                        statusHtml += `<div class="text-[10px] text-red-500 mt-1 truncate w-24" title="${job.Reason}">${job.Reason}</div>`;
+                    }
+                } else {
+                    statusHtml = `<span class="px-2 py-1 inline-flex text-xs leading-4 font-semibold rounded-md bg-orange-100 text-orange-700 border border-orange-200">${job.Status || 'รอติดตาม'}</span>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-700">${job.displayDate}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm">
+                        <span class="px-2 py-1 inline-flex text-xs leading-4 font-semibold rounded-md ${bColor}">${job.Salesperson}</span>
+                    </td>
+                    <td class="px-4 py-3 text-sm">${customerDisplay}</td>
+                    <td class="px-4 py-3 text-sm text-gray-700 min-w-[450px] leading-relaxed job-detail-cell">
+                        ${job.JobDetail}
+                        <div class="mt-1"><span class="text-[10px] bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">${job.category}</span></div>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-500">${job.Location !== '-' ? job.Location : '<span class="text-gray-300">-</span>'}</td>
+                    <td class="px-4 py-3 text-sm font-medium text-blue-600 whitespace-nowrap">${job.EventDate !== '-' ? job.EventDate : '<span class="text-gray-300">-</span>'}</td>
+                    <td class="px-4 py-3 text-sm">${statusHtml}</td>
+                    <td class="px-4 py-3 text-sm text-center">
+                        <button onclick="openUpdateModal('${job.CustomerName.replace(/'/g, "\\'")}', '${job.Status}', '${job.Reason.replace(/'/g, "\\'")}', '${job.Phone.replace(/'/g, "\\'")}', '${job.EmailLine.replace(/'/g, "\\'")}')" class="text-xs bg-white border border-blue-500 text-blue-600 hover:bg-blue-50 hover:border-blue-600 font-medium py-1.5 px-3 rounded-md shadow-sm transition-all flex items-center gap-1 mx-auto">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                            แก้ไข
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        function initCharts() {
+            if (trendChartInst) trendChartInst.destroy();
+            if (shareChartInst) shareChartInst.destroy();
+            if (jobTypeChartInst) jobTypeChartInst.destroy();
+            if (statusChartInst) statusChartInst.destroy();
+
+            const ctxTrend = document.getElementById('trendChart').getContext('2d');
+            const gradientFill = ctxTrend.createLinearGradient(0, 0, 0, 300);
+            gradientFill.addColorStop(0, 'rgba(59, 130, 246, 0.4)');
+            gradientFill.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+            trendChartInst = new Chart(ctxTrend, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: 'จำนวน Leads', data: [], borderColor: '#3b82f6', backgroundColor: gradientFill, borderWidth: 3, pointBackgroundColor: '#ffffff', pointBorderColor: '#3b82f6', pointBorderWidth: 2, pointRadius: 5, fill: true, tension: 0.4 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(17, 24, 39, 0.9)', titleFont: { family: "'Kanit', sans-serif" }, bodyFont: { family: "'Kanit', sans-serif" }, padding: 12, cornerRadius: 8 } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#f3f4f6' }, ticks: { precision: 0 } } } }
+            });
+
+            const ctxStatus = document.getElementById('statusChart').getContext('2d');
+            statusChartInst = new Chart(ctxStatus, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'Confirm', data: [], backgroundColor: 'rgba(34, 197, 94, 0.8)' },
+                        { label: 'รอติดตาม', data: [], backgroundColor: 'rgba(249, 115, 22, 0.8)' },
+                        { label: 'Cancel', data: [], backgroundColor: 'rgba(239, 68, 68, 0.8)' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, font: { family: "'Kanit', sans-serif" } } },
+                        tooltip: { backgroundColor: 'rgba(17, 24, 39, 0.9)', titleFont: { family: "'Kanit', sans-serif" }, bodyFont: { family: "'Kanit', sans-serif" }, padding: 12, cornerRadius: 8, mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        x: { stacked: true, grid: { display: false }, ticks: { font: { family: "'Kanit', sans-serif" } } },
+                        y: { stacked: true, beginAtZero: true, grid: { color: '#f3f4f6' }, ticks: { precision: 0 } }
+                    }
+                }
+            });
+
+            const ctxShare = document.getElementById('shareChart').getContext('2d');
+            shareChartInst = new Chart(ctxShare, {
+                type: 'doughnut',
+                data: { labels: [], datasets: [{ data: [], backgroundColor: chartColors, borderWidth: 3, borderColor: '#ffffff' }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'right', labels: { usePointStyle: true, font: { family: "'Kanit', sans-serif" } } }, tooltip: { backgroundColor: 'rgba(17, 24, 39, 0.9)', titleFont: { family: "'Kanit', sans-serif" }, bodyFont: { family: "'Kanit', sans-serif" }, padding: 12, cornerRadius: 8 } } }
+            });
+
+            const ctxJobType = document.getElementById('jobTypeChart').getContext('2d');
+            jobTypeChartInst = new Chart(ctxJobType, {
+                type: 'bar',
+                data: { labels: [], datasets: [{ label: 'จำนวน', data: [], backgroundColor: chartColors.map(c => c + 'B3'), borderColor: chartColors, borderWidth: 1, borderRadius: 4 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(17, 24, 39, 0.9)', titleFont: { family: "'Kanit', sans-serif" }, bodyFont: { family: "'Kanit', sans-serif" }, padding: 12, cornerRadius: 8 } }, scales: { x: { grid: { display: false }, ticks: { font: { family: "'Kanit', sans-serif", size: 11 } } }, y: { beginAtZero: true, grid: { color: '#f3f4f6' }, ticks: { precision: 0 } } } }
+            });
+        }
+
+        function updateCharts(data) {
+            const periodCounts = {};
+            const periodLabels = {};
+            data.forEach(d => {
+                if (d.periodKey !== 'Unknown') {
+                    periodCounts[d.periodKey] = (periodCounts[d.periodKey] || 0) + 1;
+                    periodLabels[d.periodKey] = d.periodLabel;
+                }
+            });
+            const sortedPeriods = Object.keys(periodCounts).sort();
+            trendChartInst.data.labels = sortedPeriods.map(k => periodLabels[k]);
+            trendChartInst.data.datasets[0].data = sortedPeriods.map(k => periodCounts[k]);
+            trendChartInst.update();
+
+            const salesCounts = {};
+            const salesStatus = {};
+
+            data.forEach(d => {
+                salesCounts[d.Salesperson] = (salesCounts[d.Salesperson] || 0) + 1;
+
+                if (!salesStatus[d.Salesperson]) {
+                    salesStatus[d.Salesperson] = { confirm: 0, pending: 0, cancel: 0 };
+                }
+                const statLower = (d.Status || '').toLowerCase();
+                if (statLower.includes('confirm') || statLower.includes('ตกลง') || statLower.includes('ได้งาน')) {
+                    salesStatus[d.Salesperson].confirm++;
+                } else if (statLower.includes('cancel') || statLower.includes('ยกเลิก') || statLower.includes('ไม่ได้งาน')) {
+                    salesStatus[d.Salesperson].cancel++;
+                } else {
+                    salesStatus[d.Salesperson].pending++;
+                }
+            });
+
+            const sortedSales = Object.entries(salesCounts).sort((a, b) => b[1] - a[1]);
+
+            statusChartInst.data.labels = sortedSales.map(s => s[0]);
+            statusChartInst.data.datasets[0].data = sortedSales.map(s => salesStatus[s[0]].confirm);
+            statusChartInst.data.datasets[1].data = sortedSales.map(s => salesStatus[s[0]].pending);
+            statusChartInst.data.datasets[2].data = sortedSales.map(s => salesStatus[s[0]].cancel);
+            statusChartInst.update();
+
+            shareChartInst.data.labels = sortedSales.map(s => s[0]);
+            shareChartInst.data.datasets[0].data = sortedSales.map(s => s[1]);
+            shareChartInst.data.datasets[0].backgroundColor = chartColors.slice(0, sortedSales.length);
+            shareChartInst.update();
+
+            const typeCounts = {};
+            data.forEach(d => { typeCounts[d.category] = (typeCounts[d.category] || 0) + 1; });
+            const sortedTypes = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]);
+            jobTypeChartInst.data.labels = sortedTypes.map(t => t[0]);
+            jobTypeChartInst.data.datasets[0].data = sortedTypes.map(t => t[1]);
+            jobTypeChartInst.update();
+        }
+
+        yearFilter.addEventListener('change', applyFilters);
+        monthFilter.addEventListener('change', applyFilters);
+        statusFilter.addEventListener('change', applyFilters);
+        searchInput.addEventListener('input', applyFilters);
+
+        const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzFJmtF3MTQA1B-4ZmoSVmPPAieqwMY5rzU5FYGsEpKogXoVQyAPE340gMTez2Fg_W3/exec';
+
+        const modalHtml = `
+            <div id="updateModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden flex items-center justify-center z-[2000] backdrop-blur-sm">
+                <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md mx-4 transform transition-all border border-gray-100">
+                    <div class="flex justify-between items-center mb-5">
+                        <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+                            <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                            อัปเดตสถานะงาน
+                        </h3>
+                        <button onclick="closeUpdateModal()" class="text-gray-400 hover:text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-full p-1 transition-colors">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">ชื่อลูกค้า</label>
+                            <input type="text" id="modalCustomerName" readonly class="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 cursor-not-allowed font-medium">
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-3 bg-blue-50/50 p-3 rounded-xl border border-blue-100">
+                            <div>
+                                <label class="block text-[11px] font-bold text-blue-600 uppercase tracking-wider mb-1">เบอร์ติดต่อ</label>
+                                <input type="text" id="modalPhone" readonly class="w-full bg-transparent border-none p-0 text-sm text-gray-800 font-medium focus:ring-0 cursor-default" value="-">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-blue-600 uppercase tracking-wider mb-1">อีเมล/ไลน์</label>
+                                <input type="text" id="modalEmailLine" readonly class="w-full bg-transparent border-none p-0 text-sm text-gray-800 font-medium focus:ring-0 cursor-default" value="-">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">สถานะใหม่</label>
+                            <select id="modalStatus" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-500 outline-none text-sm font-medium bg-white">
+                                <option value="รอติดตาม">⏳ รอติดตาม</option>
+                                <option value="Confirm">✅ Confirm (ตกลงจัดงาน)</option>
+                                <option value="Cancel">❌ Cancel (ยกเลิก)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">เหตุผล หรือ หมายเหตุ <span class="text-gray-400 font-normal">(ถ้ามี)</span></label>
+                            <textarea id="modalReason" rows="3" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="เช่น ลูกค้าได้เจ้าอื่น, ลูกค้าขอเลื่อน..."></textarea>
+                        </div>
+                        <div class="pt-4 flex justify-end gap-3 border-t border-gray-100 mt-2">
+                            <button onclick="closeUpdateModal()" class="px-4 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-lg transition-colors shadow-sm">ยกเลิก</button>
+                            <button onclick="submitUpdate()" id="btnSubmitUpdate" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors flex items-center gap-2 shadow-sm shadow-blue-500/30">
+                                บันทึกข้อมูล
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+        const updateModal = document.getElementById('updateModal');
+        const modalCustomerName = document.getElementById('modalCustomerName');
+        const modalPhone = document.getElementById('modalPhone');
+        const modalEmailLine = document.getElementById('modalEmailLine');
+        const modalStatus = document.getElementById('modalStatus');
+        const modalReason = document.getElementById('modalReason');
+        const btnSubmitUpdate = document.getElementById('btnSubmitUpdate');
+
+        function openUpdateModal(customerName, currentStatus, currentReason, phone, emailLine) {
+            if (customerName === '-' || !customerName) {
+                alert("รายการนี้ไม่มีชื่อลูกค้า ระบุตัวตนไม่ได้ จึงไม่สามารถอัปเดตได้ครับ");
+                return;
+            }
+            modalCustomerName.value = customerName;
+            modalPhone.value = phone || '-';
+            modalEmailLine.value = emailLine || '-';
+
+            let s = currentStatus.toLowerCase();
+            if (s.includes('confirm') || s.includes('ตกลง')) modalStatus.value = 'Confirm';
+            else if (s.includes('cancel') || s.includes('ยกเลิก')) modalStatus.value = 'Cancel';
+            else modalStatus.value = 'รอติดตาม';
+
+            modalReason.value = currentReason && currentReason !== '-' ? currentReason : '';
+            updateModal.classList.remove('hidden');
+        }
+
+        function closeUpdateModal() {
+            updateModal.classList.add('hidden');
+        }
+
+        async function submitUpdate() {
+            if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes('ใส่_URL')) {
+                alert('กรุณาตั้งค่า GAS_WEB_APP_URL ในโค้ด HTML ก่อนครับ');
+                return;
+            }
+
+            btnSubmitUpdate.disabled = true;
+            btnSubmitUpdate.innerHTML = '<span class="loader border-[3px] border-t-white border-blue-600/30 w-4 h-4 mr-2" style="border-top-color: white;"></span> กำลังบันทึก...';
+
+            const payload = {
+                action: 'update_status_from_web',
+                customerName: modalCustomerName.value,
+                status: modalStatus.value,
+                reason: modalReason.value
+            };
+
+            try {
+                const response = await fetch(GAS_WEB_APP_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    closeUpdateModal();
+                    document.getElementById('loadingOverlay').style.display = 'flex';
+                    fetchCSVData();
+                } else {
+                    alert('เกิดข้อผิดพลาด: ' + (result.message || 'ไม่พบชื่อลูกค้านี้ในระบบ'));
+                }
+            } catch (error) {
+                console.error("Update error:", error);
+                alert('การเชื่อมต่อผิดพลาด โปรดตรวจสอบ URL ของ Apps Script');
+            } finally {
+                btnSubmitUpdate.disabled = false;
+                btnSubmitUpdate.innerHTML = 'บันทึกข้อมูล';
+            }
+        }
+
+        fetchCSVData();
+
+        function getProfileImagePath(salesName) {
+            const placeholders = {
+                'พี่แพรว': 'https://www.setandservecatering.com/dashboard-kpi/img/preaw.png?text=Praew',
+                'พี่แอ๋ว': 'https://www.setandservecatering.com/dashboard-kpi/img/elle.png?text=Aew',
+                'พี่พล': 'https://www.setandservecatering.com/dashboard-kpi/img/pon.png?text=Phon',
+                'พี่เบน': 'https://www.setandservecatering.com/dashboard-kpi/img/ben.png?text=Ben',
+                'พี่ป้อม': 'https://www.setandservecatering.com/dashboard-kpi/img/pom.png?text=Pom',
+                'พี่ไก่': 'https://www.setandservecatering.com/dashboard-kpi/img/gm.png?text=Kai',
+            };
+            return placeholders[salesName] || `https://via.placeholder.com/150/CCCCCC/000000?text=${encodeURIComponent(salesName.substring(0, 3))}`;
+        }
+
+    </script>
+</body>
+
+</html>

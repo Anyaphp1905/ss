@@ -1,0 +1,12 @@
+<?php
+$template_model_name = "portfolio_gallery";
+$template_view_name = "portfolio_gallery";
+$template_view_title = "Portfolio Gallery";
+
+$template_custom_head = array("Portfolio","Photo","Name","Status", "Actions");
+$template_custom_head_width = array("20%","20%","20%", "10%", "");
+$template_custom_data = array("#portfolio_id@name_en","@image_path","name_en", "", "");
+
+
+include "../inc/template/template_reorder_list_custom.php";
+?>

@@ -1,0 +1,6 @@
+User-agent:*
+Allow:/
+
+Sitemap:https://www.setandservecatering.com/sitemap.xml
+
+Sitemap:https://www.setandservecatering.com/blog/sitemap.xml

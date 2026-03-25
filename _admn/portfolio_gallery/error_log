@@ -1,0 +1,6 @@
+[02-Sep-2020 04:37:06 UTC] PHP Warning:  Invalid argument supplied for foreach() in /home/cp100906/public_html/setandservecatering.com/_admn/inc/template/template_index_list_custom.php on line 110
+[02-Sep-2020 04:37:08 UTC] PHP Warning:  include(../inc/model/news.php): failed to open stream: No such file or directory in /home/cp100906/public_html/setandservecatering.com/_admn/portfolio_gallery/add.php on line 2
+[02-Sep-2020 04:37:08 UTC] PHP Warning:  include(): Failed opening '../inc/model/news.php' for inclusion (include_path='.:/opt/cpanel/ea-php56/root/usr/share/pear') in /home/cp100906/public_html/setandservecatering.com/_admn/portfolio_gallery/add.php on line 2
+[02-Sep-2020 04:37:08 UTC] PHP Fatal error:  Class 'portfolio' not found in /home/cp100906/public_html/setandservecatering.com/_admn/inc/PMDatabaseOperation.php on line 104
+[02-Sep-2020 04:37:09 UTC] PHP Warning:  Invalid argument supplied for foreach() in /home/cp100906/public_html/setandservecatering.com/_admn/inc/template/template_index_list_custom.php on line 110
+[02-Sep-2020 04:37:53 UTC] PHP Warning:  Invalid argument supplied for foreach() in /home/cp100906/public_html/setandservecatering.com/_admn/inc/template/template_index_list_custom.php on line 110

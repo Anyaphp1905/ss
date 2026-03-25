@@ -1,0 +1,1 @@
+<?php exit?>[{"id":"3","category_id":"3","model_id":"4","type_id":"1","topic":"Crucial 4GB DDR3L&amp;1600 SODIMM","inuse":"1","count_stock":"1","product_no":"IF11-0001","unit":"\u0e2d\u0e31\u0e19","stock":"5","detail":null}]

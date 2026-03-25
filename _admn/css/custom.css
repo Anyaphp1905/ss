@@ -1,0 +1,103 @@
+@charset "UTF-8";
+/* CSS Document */
+.align-right
+{
+	text-align:right;
+}
+
+
+#cms-content ul , #cms-content ul li
+{
+	list-style:none;
+	margin:0;
+	padding:0;
+}
+
+#cms-content ul , #cms-content ul li .table
+{
+	margin-bottom:0 !important;
+}
+
+#cms-content   .table>tbody>tr>td
+{
+	border-top:none;
+	border-bottom:1px solid #ccc;
+}
+
+#cms-content   .table>tbody>tr:hover
+{
+	background-color:#efefef;
+}
+
+
+.table-condensed
+{
+	margin-bottom:0 !important;
+}
+.success
+{
+	border:1px solid #393;
+}
+
+.error
+{
+	border:1px solid #F00;
+}
+
+
+.pagination li { display: inline; border: 0; }
+.pagination li a { 
+  margin-right: 5px;
+  padding: 3px 6px;
+  font-weight: bold;
+  color: #888;
+  background: #FFF;
+  border: 1px solid #CCC;
+  text-decoration: none;
+}
+.pagination li a:hover { color: #2D7BDB; border-color: #09C }
+.pagination li a.currentPage { color: #999; border: 0; border-color:#2D7BDB;}
+.pagination li a.currentPage:hover { 
+  color: #999; background: #FFF; cursor: default; border-color:#2D7BDB;
+}
+
+div.pagination {
+padding: 3px;
+margin: 3px;
+text-align:center;
+}
+
+div.pagination a {
+padding: 2px 5px 2px 5px;
+margin: 2px;
+border: 1px solid #2D7BDB;
+
+text-decoration: none; /* no underline */
+color: #333333;
+}
+div.pagination a:hover, div.digg a:active {
+border: 1px solid #2D7BDB;
+
+color: #333333;
+}
+div.pagination span.current {
+padding: 2px 5px 2px 5px;
+margin: 2px;
+border: 1px solid #2D7BDB;
+
+font-weight: bold;
+background-color: #2D7BDB;
+color: #FFF;
+}
+div.pagination span.disabled {
+padding: 2px 5px 2px 5px;
+margin: 2px;
+border: 1px solid #ccc;
+
+color: #888;
+}
+
+.select-page
+{
+	width:80px;
+}

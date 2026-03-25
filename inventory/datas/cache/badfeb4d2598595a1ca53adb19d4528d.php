@@ -1,0 +1,1 @@
+<?php exit?>[{"id":"1","category_id":"1","model_id":"4","type_id":"4","topic":"\u0e08\u0e2d\u0e21\u0e2d\u0e19\u0e34\u0e40\u0e15\u0e2d\u0e23\u0e4c ACER S220HQLEBD","inuse":"1","count_stock":"1","product_no":"1108-365D","unit":"\u0e01\u0e25\u0e48\u0e2d\u0e07","stock":"5","detail":null}]
